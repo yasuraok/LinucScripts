@@ -1,0 +1,25 @@
+---
+- name: Install zabbix-agent
+  ansible.builtin.apt:
+    name: zabbix-agent
+    state: present
+    update_cache: true
+
+- name: Point agent at phost Zabbix server
+  ansible.builtin.lineinfile:
+    path: /etc/zabbix/zabbix_agentd.conf
+    regexp: '^Server='
+    line: "Server=192.168.100.1"
+  notify: Restart zabbix-agent
+
+- name: Record vault-backed lab note (handler 可視化用の副作用なし)
+  ansible.builtin.copy:
+    dest: /etc/zabbix/lab3ps-vault-note
+    content: "{{ vault_lab_note }}\n"
+    mode: "0644"
+
+- name: Enable zabbix-agent
+  ansible.builtin.service:
+    name: zabbix-agent
+    state: started
+    enabled: true

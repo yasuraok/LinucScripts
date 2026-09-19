@@ -1,0 +1,30 @@
+#cloud-config
+hostname: hv1
+fqdn: hv1.lab.3ps.local
+users:
+  - name: almalinux
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    groups: [libvirt]
+    ssh_authorized_keys:
+      - "@LAB_SSH_PUBKEY@"
+package_upgrade: false
+packages:
+  - qemu-kvm
+  - libvirt
+  - libvirt-client
+  - virt-install
+  - nfs-utils
+runcmd:
+  - |
+    if grep -qE '^[[:space:]]*security_driver[[:space:]]*=' /etc/libvirt/qemu.conf; then
+      sed -i -E 's/^[[:space:]]*security_driver[[:space:]]*=.*/security_driver = "none"/' /etc/libvirt/qemu.conf
+    else
+      printf '\n# lab3ps: allow disks under /var/lib/lab3ps\nsecurity_driver = "none"\n' >> /etc/libvirt/qemu.conf
+    fi
+  - systemctl enable --now libvirtd
+  - systemctl restart libvirtd
+  - usermod -aG libvirt almalinux
+  - mkdir -p /var/lib/lab3ps/migrate
+  - "echo '192.168.100.1:/var/lib/lab3ps/migrate /var/lib/lab3ps/migrate nfs defaults,_netdev 0 0' >> /etc/fstab"
+  - mount -a || true

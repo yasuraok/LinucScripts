@@ -1,0 +1,100 @@
+#cloud-config
+hostname: n1
+fqdn: n1.lab.3ps.local
+users:
+  - name: debian
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - "@LAB_SSH_PUBKEY@"
+package_update: true
+packages:
+  - nginx
+  - haproxy
+  - keepalived
+  - corosync
+  - pacemaker
+  - pcs
+write_files:
+  - path: /etc/hosts
+    append: true
+    content: |
+      192.168.100.11 n1.lab.3ps.local n1
+      192.168.100.12 n2.lab.3ps.local n2
+  - path: /var/www/html/index.html
+    content: |
+      n1
+  - path: /etc/keepalived/keepalived.conf
+    content: |
+      vrrp_instance VI_1 {
+          state MASTER
+          interface enp1s0
+          virtual_router_id 51
+          priority 150
+          advert_int 1
+          unicast_src_ip 192.168.100.11
+          unicast_peer {
+              192.168.100.12
+          }
+          authentication {
+              auth_type PASS
+              auth_pass lab3ps
+          }
+          virtual_ipaddress {
+              192.168.100.20/24
+          }
+      }
+  - path: /etc/haproxy/haproxy.cfg
+    content: |
+      global
+          daemon
+          maxconn 256
+
+      defaults
+          mode http
+          timeout connect 5s
+          timeout client 30s
+          timeout server 30s
+
+      frontend fe
+          bind *:8080
+          default_backend web
+
+      backend web
+          balance roundrobin
+          option httpchk GET /
+          server n1 192.168.100.11:80 check
+          server n2 192.168.100.12:80 check
+  - path: /etc/corosync/corosync.conf
+    content: |
+      totem {
+          version: 2
+          cluster_name: lab3ps
+          transport: udpu
+      }
+      nodelist {
+          node {
+              ring0_addr: 192.168.100.11
+              name: n1
+              nodeid: 1
+          }
+          node {
+              ring0_addr: 192.168.100.12
+              name: n2
+              nodeid: 2
+          }
+      }
+      quorum {
+          provider: corosync_votequorum
+          two_node: 1
+      }
+      logging {
+          to_logfile: yes
+          logfile: /var/log/corosync/corosync.log
+          to_syslog: yes
+      }
+runcmd:
+  - "echo 'hacluster:lab-hacluster-password' | chpasswd"
+  - systemctl enable --now nginx haproxy keepalived
+  - systemctl restart corosync
+  - systemctl enable --now pacemaker

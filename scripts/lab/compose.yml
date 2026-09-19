@@ -1,0 +1,64 @@
+# phost 上の補助サービス（profile 単位で起動）
+# registry: 第3章 / zabbix: 第6章
+services:
+  registry:
+    profiles: ["registry"]
+    image: registry:2
+    ports:
+      - "15000:5000"
+    restart: unless-stopped
+
+  zabbix-mysql:
+    profiles: ["zabbix"]
+    image: mysql:8.0
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_bin
+    environment:
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: lab-zabbix-db
+      MYSQL_ROOT_PASSWORD: lab-zabbix-root
+    volumes:
+      - zabbix-mysql:/var/lib/mysql
+    ports:
+      # zabbix-server が host ネットワークのため 127.0.0.1 から接続する
+      - "3306:3306"
+    restart: unless-stopped
+
+  zabbix-server:
+    profiles: ["zabbix"]
+    image: zabbix/zabbix-server-mysql:alpine-6.4-latest
+    depends_on:
+      - zabbix-mysql
+    # labnet (192.168.100.0/24) 上の agent へパッシブチェックするためホスト NW を共有
+    network_mode: host
+    environment:
+      DB_SERVER_HOST: 127.0.0.1
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: lab-zabbix-db
+      MYSQL_ROOT_PASSWORD: lab-zabbix-root
+    restart: unless-stopped
+
+  zabbix-web:
+    profiles: ["zabbix"]
+    image: zabbix/zabbix-web-nginx-mysql:alpine-6.4-latest
+    depends_on:
+      - zabbix-server
+      - zabbix-mysql
+    ports:
+      - "18080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # server は host ネットワーク上の :10051
+      ZBX_SERVER_HOST: host.docker.internal
+      DB_SERVER_HOST: zabbix-mysql
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: lab-zabbix-db
+      MYSQL_ROOT_PASSWORD: lab-zabbix-root
+      PHP_TZ: Asia/Tokyo
+    restart: unless-stopped
+
+volumes:
+  zabbix-mysql:

@@ -1,0 +1,6 @@
+---
+- name: Configure lab nodes
+  hosts: lab
+  become: true
+  roles:
+    - zabbix_agent
