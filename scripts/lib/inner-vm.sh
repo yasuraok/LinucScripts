@@ -17,7 +17,7 @@ CIRROS_IMG="${LAB_IMAGES}/cirros-0.6.2-x86_64-disk.img"
 CIRROS_URL="https://download.cirros-cloud.net/0.6.2/cirros-0.6.2-x86_64-disk.img"
 DEBIAN_IMG="${LAB_IMAGES}/debian-12-generic-amd64.qcow2"
 DEBIAN_URL="https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2"
-# hv1 用（phost と同系 QEMU machine type が必要なライブマイグレーション先）
+# AlmaLinux cloud image（任意。ライブマイグレーション先は hostnet の phost2）
 ALMA_IMG="${LAB_IMAGES}/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2"
 ALMA_URL="https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2"
 
@@ -67,7 +67,7 @@ lab_ssh_ensure() {
   fi
   {
     echo "${marker}"
-    # hv1 (Alma) は .31。n1/n2 等は debian
+    # .31 は Alma 用の予約。n1/n2 等は debian
     echo "Host ${LAB_NET_PREFIX}.31"
     echo "  User almalinux"
     echo "  StrictHostKeyChecking no"
@@ -217,7 +217,7 @@ lab_create_cirros() {
     --os-variant generic --import --graphics none --noautoconsole
 }
 
-# AlmaLinux cloud（hv1 など）。disk_gb 省略時 20G（qemu-kvm 導入で 10G は足りない）
+# AlmaLinux cloud。disk_gb 省略時 20G（qemu-kvm 導入で 10G は足りない）
 lab_create_alma() {
   local name="$1" ip="$2" mem="$3" userdata_src="$4" disk_gb="${5:-20}"
   local disk userdata metadata

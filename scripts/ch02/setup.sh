@@ -6,10 +6,9 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/inner-vm.sh
 source "${SCRIPT_DIR}/../lib/inner-vm.sh"
 
-echo "==> [ch02/setup] OVS"
+echo "==> [ch02/setup] OVS (daemon)"
 sudo systemctl enable --now openvswitch 2>/dev/null \
   || sudo systemctl enable --now openvswitch-switch
-sudo ovs-vsctl --may-exist add-br br-lab3ps
 
 echo "==> [ch02/setup] veth (bonding/VLAN 練習台)"
 sudo ip link add name veth-lab0 type veth peer name veth-lab1 2>/dev/null || true

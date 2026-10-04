@@ -15,6 +15,7 @@ packages:
   - corosync
   - pacemaker
   - pcs
+  - fence-agents-virsh
 write_files:
   - path: /etc/hosts
     append: true
@@ -86,6 +87,8 @@ write_files:
       }
       quorum {
           provider: corosync_votequorum
+          # 2ノード構成特有の設定: 本来必要な過半数（3ノード以上）が存在しないため、
+          # 2ノード専用のクォーラム計算（1ノード稼働でも定足数を維持）を有効化する
           two_node: 1
       }
       logging {

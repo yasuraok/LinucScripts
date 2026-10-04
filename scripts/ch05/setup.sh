@@ -37,8 +37,34 @@ for i in $(seq 1 36); do
 done
 [[ "${cluster_ok}" -eq 1 ]] || lab_fail "Pacemaker cluster not Online with both n1 and n2"
 
-echo "==> [ch05/setup] ラボ用プロパティ（STONITH 無効は本編で解説）"
-ssh "debian@${N1_IP}" 'sudo pcs property set stonith-enabled=false'
-ssh "debian@${N1_IP}" 'sudo pcs property set no-quorum-policy=ignore'
+echo "==> [ch05/setup] fence_virsh 用 SSH 鍵の配線（n1/n2 root → phost ユーザ）"
+PHOST_USER="$(id -un)"
+PHOST_IP="${LAB_NET_PREFIX}.1"
+# phost 側に fence_virsh 用の受入鍵を準備
+mkdir -p "${HOME}/.ssh" && chmod 700 "${HOME}/.ssh"
+touch "${HOME}/.ssh/authorized_keys" && chmod 600 "${HOME}/.ssh/authorized_keys"
+
+for ip in "${N1_IP}" "${N2_IP}"; do
+  # VM 内の root 用 SSH 鍵（fence_virsh が root 権限で実行されるため）
+  ssh "debian@${ip}" 'sudo bash -s' << 'EOS'
+if [[ ! -f /root/.ssh/id_ed25519 ]]; then
+  mkdir -p /root/.ssh && chmod 700 /root/.ssh
+  ssh-keygen -t ed25519 -f /root/.ssh/id_ed25519 -N "" -C "fence-virsh" >/dev/null
+fi
+# phost の StrictHostKeyChecking 警告を抑止
+cat > /root/.ssh/config << 'CFG'
+Host 192.168.100.1
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
+CFG
+chmod 600 /root/.ssh/config
+cat /root/.ssh/id_ed25519.pub
+EOS
+done | while read -r pubkey; do
+  if [[ -n "${pubkey}" ]] && ! grep -qF "${pubkey}" "${HOME}/.ssh/authorized_keys"; then
+    echo "${pubkey}" >> "${HOME}/.ssh/authorized_keys"
+  fi
+done
 
 echo "OK: ch05/setup (VIP: ${LAB_NET_PREFIX}.20 / HAProxy :8080)"

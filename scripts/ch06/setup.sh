@@ -15,13 +15,9 @@ lab_net_ensure
 lab_fetch_images
 lab_ssh_ensure
 
-echo "==> [ch06/setup] n1/n2（第5章から継続。無ければ払い出す）"
-if ! virsh dominfo n1 >/dev/null 2>&1; then
-  lab_create_debian n1 "${N1_IP}" 768 "${SCRIPT_DIR}/../ch05/user-data-n1.yaml"
-fi
-if ! virsh dominfo n2 >/dev/null 2>&1; then
-  lab_create_debian n2 "${N2_IP}" 768 "${SCRIPT_DIR}/../ch05/user-data-n2.yaml"
-fi
+echo "==> [ch06/setup] n1/n2（第5章から継続。無ければ払い出し、停止なら起動）"
+lab_create_debian n1 "${N1_IP}" 768 "${SCRIPT_DIR}/../ch05/user-data-n1.yaml"
+lab_create_debian n2 "${N2_IP}" 768 "${SCRIPT_DIR}/../ch05/user-data-n2.yaml"
 lab_wait_ssh "${N1_IP}" 120
 lab_wait_ssh "${N2_IP}" 120
 echo "==> [ch06/setup] cloud-init 完了待ち"
@@ -42,7 +38,7 @@ n2 ansible_host=${N2_IP}
 [lab:vars]
 ansible_user=debian
 ansible_python_interpreter=/usr/bin/python3
-ansible_ssh_common_args=-o StrictHostKeyChecking=accept-new
+ansible_ssh_common_args=-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ControlMaster=no
 EOF
 cp -f "${SCRIPT_DIR}/ansible/site.yml" "${HOME}/lab3ps/ansible/site.yml"
 rsync -a --delete "${SCRIPT_DIR}/ansible/roles/" "${HOME}/lab3ps/ansible/roles/"

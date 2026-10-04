@@ -25,6 +25,7 @@ sudo dnf -y install \
   ansible-core \
   cloud-init cloud-utils-growpart genisoimage \
   nfs-utils \
+  policycoreutils-python-utils \
   util-linux procps-ng iproute iptables
 
 # Open vSwitch（Alma 10 は NFV SIG の openvswitch3.x）
