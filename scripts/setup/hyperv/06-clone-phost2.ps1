@@ -1,6 +1,9 @@
 #Requires -RunAsAdministrator
+# [NOTE] 本編第 1 章（1.4 節）にあるとおり、差分ディスク/クローンによる VHDX チェーン破損や
+# スナップショット作成失敗を防止するため、現在は phost と同様の新規インストールを標準推奨としています。
+# 本スクリプトは旧方式（クローン作成）の補助用です。
 # Clone the stopped phost VM to phost2 (live-migration target on hostnet).
-# Execute AFTER completing SETUP.md §3 (phost-common.sh).
+# Execute AFTER completing 本編第 1 章 (phost-common.sh).
 # Example:
 #   powershell -ExecutionPolicy Bypass -File .\06-clone-phost2.ps1
 Set-StrictMode -Version Latest

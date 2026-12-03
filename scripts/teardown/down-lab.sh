@@ -9,6 +9,9 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/inner-vm.sh
 source "${SCRIPT_DIR}/../lib/inner-vm.sh"
 LAB_COMPOSE="$(cd "${SCRIPT_DIR}/../lab" && pwd)"
+# shellcheck source=../lib/check-env.sh
+source "${SCRIPT_DIR}/../lib/check-env.sh"
+check_env --groups --services "libvirtd"
 
 ALL=0
 for arg in "$@"; do
@@ -42,9 +45,7 @@ fi
 
 if [[ -f "${LAB_COMPOSE}/compose.yml" ]] && command -v docker >/dev/null 2>&1; then
   echo "==> [down-lab] compose down"
-  (cd "${LAB_COMPOSE}" && docker compose --profile registry --profile zabbix down 2>/dev/null) \
-    || (cd "${LAB_COMPOSE}" && sudo docker compose --profile registry --profile zabbix down 2>/dev/null) \
-    || true
+  (cd "${LAB_COMPOSE}" && docker compose --profile registry --profile zabbix down)
 fi
 
 echo "OK: down-lab"

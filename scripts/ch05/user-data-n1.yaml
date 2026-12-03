@@ -15,7 +15,7 @@ packages:
   - corosync
   - pacemaker
   - pcs
-  - fence-agents-virsh
+  - fence-agents
 write_files:
   - path: /etc/hosts
     append: true

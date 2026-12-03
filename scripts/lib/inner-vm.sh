@@ -15,20 +15,23 @@ LAB_NET_PREFIX=192.168.100
 
 CIRROS_IMG="${LAB_IMAGES}/cirros-0.6.2-x86_64-disk.img"
 CIRROS_URL="https://download.cirros-cloud.net/0.6.2/cirros-0.6.2-x86_64-disk.img"
+CIRROS_MD5="c8fc807773e5354afe61636071771906"
+# Debian 12 のクラウドイメージは、日付つきの版に固定する（latest は毎日更新される）。ファイル名は変えない。
+# 日付つきの版は cloud.debian.org に残り続ける。版を変えるときは、同じ版の SHA512SUMS から DEBIAN_SHA512 も更新する。
+DEBIAN_BUILD="20261130-2678"
 DEBIAN_IMG="${LAB_IMAGES}/debian-12-generic-amd64.qcow2"
-DEBIAN_URL="https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2"
+DEBIAN_URL="https://cloud.debian.org/images/cloud/bookworm/${DEBIAN_BUILD}/debian-12-generic-amd64-${DEBIAN_BUILD}.qcow2"
+DEBIAN_SHA512="2be00f35e3004397f884aa62727c6e5821a4e1977ea11fd6d981b9478c9b33244251fa9fed664b2801407757459ec6f34f48b677c602adb84facbb0b243e6159"
 # AlmaLinux cloud image（任意。ライブマイグレーション先は hostnet の phost2）
 ALMA_IMG="${LAB_IMAGES}/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2"
 ALMA_URL="https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-latest.x86_64.qcow2"
 
 lab_fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# グループ反映前のシェルでも動くよう、失敗時は sudo にフォールバックする
+# libvirt グループが現在のシェルに反映されている前提（各章の setup は check_env --groups で確かめる）。
+# 失敗しても期待どおりの場合（存在しない定義の dominfo など）は、呼び出し側で出力を捨てる。
 lab_virsh() {
-  if virsh "$@" 2>/dev/null; then
-    return 0
-  fi
-  sudo virsh "$@"
+  virsh "$@"
 }
 
 lab_virt_type() {
@@ -126,8 +129,10 @@ EOF
   lab_net_docker_forward_ensure
 }
 
+# lab_fetch_one URL DEST [md5|sha512 HASH]
+# 取得した直後に、チェックサムで破損を検出する（既にある DEST は、取得済みのものとして使う）。
 lab_fetch_one() {
-  local url="$1" dest="$2"
+  local url="$1" dest="$2" algo="${3:-}" want="${4:-}"
   if [[ -f "${dest}" ]]; then
     echo "    OK: cached $(basename "${dest}")"
     return 0
@@ -136,12 +141,21 @@ lab_fetch_one() {
   # cloud.debian.org 側ミラーの一時 TLS 障害で無限待ちしない
   curl -fL --retry 3 --connect-timeout 30 --max-time 900 \
     -o "${dest}.partial" "${url}"
+  if [[ -n "${algo}" ]]; then
+    local got
+    got="$("${algo}sum" "${dest}.partial" | awk '{print $1}')"
+    if [[ "${got}" != "${want}" ]]; then
+      rm -f "${dest}.partial"
+      lab_fail "$(basename "${dest}") のチェックサム(${algo})が一致しません（取得の破損）。もう一度実行してください。expected=${want} got=${got}"
+    fi
+    echo "    OK: ${algo} verified"
+  fi
   mv "${dest}.partial" "${dest}"
 }
 
 lab_fetch_images() {
-  lab_fetch_one "${CIRROS_URL}" "${CIRROS_IMG}"
-  lab_fetch_one "${DEBIAN_URL}" "${DEBIAN_IMG}"
+  lab_fetch_one "${CIRROS_URL}" "${CIRROS_IMG}" md5 "${CIRROS_MD5}"
+  lab_fetch_one "${DEBIAN_URL}" "${DEBIAN_IMG}" sha512 "${DEBIAN_SHA512}"
 }
 
 lab_fetch_alma_image() {
@@ -259,6 +273,8 @@ lab_wait_ssh() {
       echo "    OK: ${ip} SSH ready (${user})"
       return 0
     fi
+    # 10 秒以上の待ちは、何を待っているかを示す（30 秒ごと）
+    (( i % 6 == 0 )) && echo "    ${ip} の SSH を待っています (${i}/${tries})"
     sleep 5
   done
   lab_fail "SSH timeout for ${user}@${ip}"

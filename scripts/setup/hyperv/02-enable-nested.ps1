@@ -1,5 +1,5 @@
 ﻿#Requires -RunAsAdministrator
-# SETUP.md A-2 / A-3 -- enable nested while VM is Off.
+# 本編第 1 章 -- enable nested while VM is Off.
 # Example:
 #   powershell -ExecutionPolicy Bypass -File .\02-enable-nested.ps1 -VMName phost
 #   powershell -ExecutionPolicy Bypass -File .\02-enable-nested.ps1 -VMName pve

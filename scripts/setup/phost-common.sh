@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# phost 共通セットアップ（SETUP.md §3 相当・冪等）。AlmaLinux 10 専用。
+# phost 共通セットアップ（本編第 1 章の共通セットアップ相当・冪等）。AlmaLinux 10 専用。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/inner-vm.sh
 source "${SCRIPT_DIR}/../lib/inner-vm.sh"
 
-. /etc/os-release 2>/dev/null || true
-case "${ID:-}:${VERSION_ID:-}" in
-  almalinux:10*|rhel:10*|rocky:10*)
-    ;;
-  *)
-    lab_fail "phost OS must be AlmaLinux 10 (got ID=${ID:-?} VERSION_ID=${VERSION_ID:-?})"
-    ;;
-esac
+# shellcheck source=../lib/check-env.sh
+source "${SCRIPT_DIR}/../lib/check-env.sh"
+check_env --net "repo.almalinux.org mirrors.fedoraproject.org download.docker.com get.opentofu.org packages.opentofu.org download.cirros-cloud.net cloud.debian.org"
+
+# このスクリプトで usermod したグループは、ログインし直すまで現在のシェルに反映されない。
+# そのため、このスクリプトの中だけ、virsh は sudo で実行する（章の setup は反映済みを前提にする）。
+lab_virsh() {
+  sudo virsh "$@"
+}
 
 echo "==> [phost-common] packages (dnf)"
 sudo dnf -y install dnf-plugins-core epel-release

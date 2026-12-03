@@ -1,5 +1,5 @@
 ﻿#Requires -RunAsAdministrator
-# SETUP.md A-1 -- lab3ps internal switch + NAT (192.168.150.0/24). Idempotent.
+# 本編第 1 章 -- lab3ps internal switch + NAT (192.168.150.0/24). Idempotent.
 # Example:
 #   powershell -ExecutionPolicy Bypass -File .\01-hostnet.ps1
 Set-StrictMode -Version Latest

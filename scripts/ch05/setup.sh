@@ -5,6 +5,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/inner-vm.sh
 source "${SCRIPT_DIR}/../lib/inner-vm.sh"
+# shellcheck source=../lib/check-env.sh
+source "${SCRIPT_DIR}/../lib/check-env.sh"
+check_env --groups --services "libvirtd" --cmds "qemu-img virt-install virsh"
 
 N1_IP="${LAB_NET_PREFIX}.11"
 N2_IP="${LAB_NET_PREFIX}.12"
@@ -33,6 +36,7 @@ for i in $(seq 1 36); do
     cluster_ok=1
     break
   fi
+  (( i % 6 == 0 )) && echo "    Pacemaker クラスタの形成を待っています (${i}/36)"
   sleep 5
 done
 [[ "${cluster_ok}" -eq 1 ]] || lab_fail "Pacemaker cluster not Online with both n1 and n2"

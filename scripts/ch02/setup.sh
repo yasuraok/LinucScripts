@@ -5,6 +5,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/inner-vm.sh
 source "${SCRIPT_DIR}/../lib/inner-vm.sh"
+# shellcheck source=../lib/check-env.sh
+source "${SCRIPT_DIR}/../lib/check-env.sh"
+check_env --groups --services "libvirtd" --cmds "virsh ovs-vsctl" --net "download.ceph.com quay.io mirrors.almalinux.org"
 
 echo "==> [ch02/setup] OVS (daemon)"
 sudo systemctl enable --now openvswitch 2>/dev/null \
@@ -33,8 +36,8 @@ ceph_ensure_loop_osds() {
     img="${CEPH_DIR}/osd${n}.img"
     vg="ceph-lab-osd${n}"
     lv_path="/dev/${vg}/osd-block"
-    if [[ -e "${lv_path}" ]] && sudo ceph osd tree 2>/dev/null | grep -q "osd.${n}"; then
-      echo "    osd.${n}: already present"
+    if [[ -e "${lv_path}" ]] && sudo cephadm ceph-volume lvm list "${lv_path}" >/dev/null 2>&1; then
+      echo "    ${vg}: already present as OSD"
       continue
     fi
     # 同一イメージへの多重 losetup を避ける
@@ -49,6 +52,16 @@ ceph_ensure_loop_osds() {
     sudo vgcreate "${vg}" "${dev}" >/dev/null
     sudo lvcreate -y -l 100%FREE -n osd-block "${vg}" >/dev/null
     sudo ceph orch daemon add osd "${host}:${lv_path}"
+    # cephadm の同一ホスト OSD 連続投入レースを防ぐため、OSD が認識されるまで待機
+    local target_count=$((n + 1))
+    local i count
+    for i in $(seq 1 60); do
+      count="$(sudo ceph osd stat 2>/dev/null | awk '{print $1}')"
+      if [[ "${count}" =~ ^[0-9]+$ ]] && [[ "${count}" -ge "${target_count}" ]]; then
+        break
+      fi
+      sleep 5
+    done
   done
 }
 
@@ -85,26 +98,21 @@ done
 
 echo "==> [ch02/setup] cephadm bootstrap（単ノード）"
 if ! command -v cephadm >/dev/null 2>&1; then
-  if command -v dnf >/dev/null 2>&1; then
-    # Alma/RHEL は distro パッケージが無いことがある。CentOS Ceph SIG → だめなら公式 binary。
-    sudo dnf -y install centos-release-ceph-squid >/dev/null 2>&1 || true
-    if ! sudo dnf -y install cephadm ceph-common; then
-      echo "    dnf cephadm が無い — download.ceph.com の standalone cephadm を取得"
-      # git raw の単一スクリプトは Squid 以降 404。公式は el9 binary（Alma10 でも可）。
-      curl -fsSL --connect-timeout 30 --max-time 120 \
-        -o /tmp/cephadm https://download.ceph.com/rpm-squid/el9/noarch/cephadm
-      sudo install -m 755 /tmp/cephadm /usr/sbin/cephadm
-      sudo cephadm add-repo --release squid </dev/null \
-        || lab_fail "cephadm add-repo --release squid failed"
-      sudo cephadm install </dev/null \
-        || lab_fail "cephadm install failed"
-      sudo cephadm install ceph-common </dev/null \
-        || sudo dnf -y install ceph-common \
-        || lab_fail "ceph-common install failed"
-    fi
-  else
-    sudo apt-get update -qq
-    sudo apt-get install -y -qq cephadm ceph-common
+  # Alma/RHEL は distro パッケージが無いことがある。CentOS Ceph SIG → だめなら公式 binary。
+  sudo dnf -y install centos-release-ceph-squid >/dev/null 2>&1 || true
+  if ! sudo dnf -y install cephadm ceph-common; then
+    echo "    dnf cephadm が無い — download.ceph.com の standalone cephadm を取得"
+    # git raw の単一スクリプトは Squid 以降 404。公式は el9 binary（Alma10 でも可）。
+    curl -fsSL --connect-timeout 30 --max-time 120 \
+      -o /tmp/cephadm https://download.ceph.com/rpm-squid/el9/noarch/cephadm
+    sudo install -m 755 /tmp/cephadm /usr/sbin/cephadm
+    sudo cephadm add-repo --release squid </dev/null \
+      || lab_fail "cephadm add-repo --release squid failed"
+    sudo cephadm install </dev/null \
+      || lab_fail "cephadm install failed"
+    sudo cephadm install ceph-common </dev/null \
+      || sudo dnf -y install ceph-common \
+      || lab_fail "ceph-common install failed"
   fi
 fi
 command -v cephadm >/dev/null || lab_fail "cephadm not installed"
@@ -118,7 +126,10 @@ if [[ "$(hostname -s 2>/dev/null || true)" =~ ^(localhost|)$ ]]; then
   sudo hostnamectl set-hostname phost.lab.3ps.local
 fi
 # FQDN ホスト名でも通す（cephadm はデフォルトで FQDN を拒否）
-sudo cephadm bootstrap --mon-ip "${myip}" --single-host-defaults \
+# イメージは版まで固定する。quay.io/ceph/ceph:v19 は 19.2.x の最新を指して動く（2026-10 に 19.2.6 から 19.2.7 へ変わった）。
+# 本編の出力例（ceph version 19.2.6）と揃えるため、19.2.6 に固定する。
+CEPH_IMAGE="quay.io/ceph/ceph:v19.2.6"
+sudo cephadm --image "${CEPH_IMAGE}" bootstrap --mon-ip "${myip}" --single-host-defaults \
   --skip-dashboard --allow-fqdn-hostname
 
 ceph_ensure_loop_osds

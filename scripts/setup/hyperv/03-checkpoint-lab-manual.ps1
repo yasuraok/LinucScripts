@@ -1,5 +1,5 @@
 ﻿#Requires -RunAsAdministrator
-# SETUP.md A-4 -- create lab-manual checkpoint after manual host setup.
+# 本編第 1 章 -- create lab-manual checkpoint after manual host setup.
 # Example:
 #   powershell -ExecutionPolicy Bypass -File .\03-checkpoint-lab-manual.ps1
 param(

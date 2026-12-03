@@ -1,16 +1,20 @@
 # phost 上の補助サービス（profile 単位で起動）
 # registry: 第3章 / zabbix: 第6章
+#
+# イメージは版まで固定する（latest や、版が動くタグは使わない）。2026-12-02 に、それまで使っていた
+# registry:2、mysql:8.0、zabbix/*:alpine-6.4-latest が指していた版に揃えた。
+# 版を変えるときは、本編の出力例（book/image-pins.json）と自動検証（check-consistency.sh）も合わせる。
 services:
   registry:
     profiles: ["registry"]
-    image: registry:2
+    image: registry:2.8.3
     ports:
       - "15000:5000"
     restart: unless-stopped
 
   zabbix-mysql:
     profiles: ["zabbix"]
-    image: mysql:8.0
+    image: mysql:8.0.46
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_bin
     environment:
       MYSQL_DATABASE: zabbix
@@ -26,7 +30,7 @@ services:
 
   zabbix-server:
     profiles: ["zabbix"]
-    image: zabbix/zabbix-server-mysql:alpine-6.4-latest
+    image: zabbix/zabbix-server-mysql:alpine-6.4.21
     depends_on:
       - zabbix-mysql
     # labnet (192.168.100.0/24) 上の agent へパッシブチェックするためホスト NW を共有
@@ -41,7 +45,7 @@ services:
 
   zabbix-web:
     profiles: ["zabbix"]
-    image: zabbix/zabbix-web-nginx-mysql:alpine-6.4-latest
+    image: zabbix/zabbix-web-nginx-mysql:alpine-6.4.21
     depends_on:
       - zabbix-server
       - zabbix-mysql

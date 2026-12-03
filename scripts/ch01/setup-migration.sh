@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # 実習1-5 セットアップ — 移行先 phost2（hostnet）・NFS 共有・移動対象 mig01
-# phost2 は phost と同じ AlmaLinux の複製。machine type を揃えるため virt-type は lab_virt_type。
+# phost2 は phost と同じ AlmaLinux 10 をゼロから新規作成した移行先。
+# machine type を揃えるため virt-type は lab_virt_type。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/inner-vm.sh
 source "${SCRIPT_DIR}/../lib/inner-vm.sh"
+# shellcheck source=../lib/check-env.sh
+source "${SCRIPT_DIR}/../lib/check-env.sh"
+check_env --groups --services "libvirtd" --cmds "qemu-img virt-install virsh ssh"
 
 PHOST2_IP="192.168.150.11"
 PHOST2_USER="lab"
@@ -36,9 +40,9 @@ sudo cp "${exports_tmp}" /etc/exports
 sudo chmod 644 /etc/exports
 rm -f "${exports_tmp}"
 # Alma/RHEL: nfs-server / Debian・Ubuntu: nfs-kernel-server
-if systemctl list-unit-files 'nfs-server.service' 2>/dev/null | grep -q nfs-server; then
+if systemctl list-unit-files 'nfs-server.service' 2>/dev/null | grep nfs-server >/dev/null; then
   sudo systemctl enable --now nfs-server >/dev/null
-elif systemctl list-unit-files 'nfs-kernel-server.service' 2>/dev/null | grep -q nfs-kernel-server; then
+elif systemctl list-unit-files 'nfs-kernel-server.service' 2>/dev/null | grep nfs-kernel-server >/dev/null; then
   sudo systemctl enable --now nfs-kernel-server >/dev/null
 else
   lab_fail "nfs server unit not found (nfs-server / nfs-kernel-server)"
@@ -87,11 +91,23 @@ ssh_phost2 "mountpoint -q ${SHARE} || { sudo mkdir -p ${SHARE} && sudo mount -t 
 echo "==> [setup-migration] phost2 libvirtd / security_driver"
 ssh_phost2 'bash -s' << 'EOS'
 set -euo pipefail
-if ! systemctl list-unit-files 'libvirtd.service' 2>/dev/null | grep -q libvirtd; then
+if ! systemctl list-unit-files 'libvirtd.service' 2>/dev/null | grep libvirtd >/dev/null; then
   echo "FAIL: libvirtd is not installed on phost2" >&2
   exit 1
 fi
 sudo systemctl enable --now libvirtd
+# 移行の受け側（qemu+ssh://lab@phost2/system）で lab が libvirt を操作するには libvirt グループが要る。
+# phost は phost-common.sh で追加済みだが、phost2 では phost-common.sh を実行しないため、ここで追加する
+# （ssh の新しいログインから有効になるので、ログインし直しは不要）。
+if ! id -nG lab | tr ' ' '\n' | grep -qx libvirt; then
+  sudo usermod -aG libvirt lab
+fi
+# ライブマイグレーションのデータ通信（libvirt の既定 49152-49215/tcp）を受け入れる。
+# 本編どおりインストールした AlmaLinux（「サーバー」）は firewalld が有効なので、開けないと移行先へ届かない。
+if systemctl is-active --quiet firewalld; then
+  sudo firewall-cmd --permanent --add-port=49152-49215/tcp >/dev/null
+  sudo firewall-cmd --reload >/dev/null
+fi
 changed=0
 if sudo grep -qE '^[[:space:]]*security_driver[[:space:]]*=' /etc/libvirt/qemu.conf; then
   if ! sudo grep -qE '^[[:space:]]*security_driver[[:space:]]*=[[:space:]]*"none"' /etc/libvirt/qemu.conf; then

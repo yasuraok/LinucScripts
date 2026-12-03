@@ -5,6 +5,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/inner-vm.sh
 source "${SCRIPT_DIR}/../lib/inner-vm.sh"
+# shellcheck source=../lib/check-env.sh
+source "${SCRIPT_DIR}/../lib/check-env.sh"
+check_env --groups --services "libvirtd" --cmds "qemu-img virt-install virsh chrt"
 
 command -v qemu-img >/dev/null || lab_fail "qemu-img not found (phost-common.sh 未実施?)"
 command -v virt-install >/dev/null || lab_fail "virt-install not found"

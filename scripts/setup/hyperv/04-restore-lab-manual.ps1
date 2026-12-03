@@ -1,5 +1,5 @@
 ﻿#Requires -RunAsAdministrator
-# SETUP.md A-4 / auto-check -- restore lab-manual checkpoint.
+# 本編第 1 章 / auto-check -- restore lab-manual checkpoint.
 # Example:
 #   powershell -ExecutionPolicy Bypass -File .\04-restore-lab-manual.ps1
 param(

@@ -5,6 +5,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/inner-vm.sh
 source "${SCRIPT_DIR}/../lib/inner-vm.sh"
+# shellcheck source=../lib/check-env.sh
+source "${SCRIPT_DIR}/../lib/check-env.sh"
+check_env --groups --services "libvirtd docker" --cmds "virsh docker tofu ansible-playbook" --net "registry-1.docker.io auth.docker.io"
 LAB_COMPOSE="$(cd "${SCRIPT_DIR}/../lab" && pwd)"
 
 N1_IP="${LAB_NET_PREFIX}.11"
@@ -94,12 +97,17 @@ rm -f /var/lib/lab3ps/disks/t1.qcow2 2>/dev/null || true
 echo "==> [ch06/setup] Zabbix (Compose)"
 rm -f "${LAB_ROOT}/.zabbix-skipped"
 cd "${LAB_COMPOSE}"
-if docker compose --profile zabbix up -d 2>/dev/null; then
-  :
-elif sudo docker compose --profile zabbix up -d; then
-  :
-else
-  lab_fail "Zabbix compose failed — need more RAM on phost (see LAB_SPEC.md) or fix compose"
-fi
+docker compose --profile zabbix up -d \
+  || lab_fail "Zabbix compose failed — need more RAM on phost (see LAB_SPEC.md) or fix compose"
+
+# 起動した直後に、Web 画面が応答することまで確かめる（DB の初期化を含むため数分かかることがある）
+for i in $(seq 1 30); do
+  curl -fsS -o /dev/null http://127.0.0.1:18080/ && break
+  echo "    Zabbix の Web 画面の応答を待っています (${i}/30)"
+  sleep 10
+done
+curl -fsS -o /dev/null http://127.0.0.1:18080/ \
+  || lab_fail "Zabbix の Web 画面(:18080)が応答しません。docker compose --profile zabbix logs で確認してください（メモリ不足の可能性もあります）"
+echo "    OK: Zabbix の Web 画面(:18080)が応答しています"
 
 echo "OK: ch06/setup"
