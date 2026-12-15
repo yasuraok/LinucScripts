@@ -16,7 +16,7 @@ install_base_packages() {
 
 # Open vSwitch は、AlmaLinux 10 では CentOS NFV SIG のリポジトリにある（パッケージ名に版が付く）
 install_openvswitch() {
-  rpm -qa 'openvswitch3.*' | grep -q . && return 0
+  [[ -n "$(rpm -qa 'openvswitch3.*')" ]] && return 0
   log_phase "[phost] Open vSwitch の導入"
   sudo dnf -y install centos-release-nfv-openvswitch
   sudo dnf -y install openvswitch3.5

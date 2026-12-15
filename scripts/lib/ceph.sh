@@ -13,17 +13,17 @@ ceph_install() {
 
 # ceph_bootstrap IMAGE
 ceph_bootstrap() {
-  ip -4 -o addr show | grep -q " ${CEPH_MON_IP}/" || fail "labnet のアドレス ${CEPH_MON_IP} がありません（第 1 章の共通セットアップで labnet を作ります）"
+  grep -q " ${CEPH_MON_IP}/" <<<"$(ip -4 -o addr show)" || fail "labnet のアドレス ${CEPH_MON_IP} がありません（第 1 章の共通セットアップで labnet を作ります）"
   log_phase "[phost] cephadm bootstrap（単ノード）"
   sudo cephadm --image "$1" bootstrap --mon-ip "${CEPH_MON_IP}" --single-host-defaults --skip-dashboard --allow-fqdn-hostname
 }
 
 # ブートストラップの直後は、オーケストレータが OSD の投入を受け付けずに、何もせず戻ることがある。
 # オーケストレータが使えて、ホストが登録されるまで待つ。
-ceph_orch_ready() { sudo ceph orch status | grep -q 'Available: Yes' && sudo ceph orch host ls | grep -q "${CEPH_HOST}"; }
+ceph_orch_ready() { grep -q 'Available: Yes' <<<"$(sudo ceph orch status)" && grep -q "${CEPH_HOST}" <<<"$(sudo ceph orch host ls)"; }
 # OSD を投入すると .mgr プールが作られる。mgr の切り替えの最中に作られると、警告（POOL_APP_NOT_ENABLED）が消えないことがあるので、
 # スタンバイの mgr が立ってから投入する。
-ceph_standby_mgr_up() { sudo ceph -s | grep -qE 'mgr: .*standbys:'; }
+ceph_standby_mgr_up() { grep -qE 'mgr: .*standbys:' <<<"$(sudo ceph -s)"; }
 
 # OSD 用に、ループデバイスの上に LVM の LV を作る（Squid の ceph-volume は、ループデバイスを直接渡すと扱えない）
 ceph_prepare_osd_lvs() {
@@ -52,9 +52,9 @@ ceph_add_osds() {
   done
 }
 
-ceph_two_osds_up() { sudo ceph osd stat | grep -q '2 osds: 2 up'; }
+ceph_two_osds_up() { grep -q '2 osds: 2 up' <<<"$(sudo ceph osd stat)"; }
 # 本編の出力例と同じ、落ち着いた状態（HEALTH_OK、.mgr プールの PG が active+clean）
-ceph_settled() { [[ "$(sudo ceph health)" == HEALTH_OK ]] && sudo ceph -s | grep -qE '^ +pgs: +1 active\+clean'; }
+ceph_settled() { [[ "$(sudo ceph health)" == HEALTH_OK ]] && grep -qE '^ +pgs: +1 active\+clean' <<<"$(sudo ceph -s)"; }
 
 ceph_remove() {
   if command -v ceph >/dev/null && sudo ceph -s >/dev/null 2>&1; then

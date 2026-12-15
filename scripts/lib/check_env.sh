@@ -112,7 +112,7 @@ check_env() (
   if [ "${CHECK_GROUPS}" -eq 1 ]; then
     echo "-- グループ"
     for g in libvirt kvm docker; do
-      if id -nG | tr ' ' '\n' | grep -qx "$g"; then
+      if grep -qx "$g" <<<"$(id -nG | tr ' ' '\n')"; then
         ok "グループ ${g}: 現在のシェルに反映済み"
       else
         fail "グループ ${g} が現在のシェルに反映されていません。一度ログアウトして、ログインし直してください"
@@ -134,7 +134,7 @@ check_env() (
     # そのときに自動起動のネットワークが立ち上がる（再起動直後は数秒かかる）。そのため、起動するまで待つ
     net_up=0
     for _ in $(seq 1 30); do
-      if virsh -c qemu:///system net-list --name 2>/dev/null | grep -qx "${CHECK_LIBVIRT_NET}"; then
+      if grep -qx "${CHECK_LIBVIRT_NET}" <<<"$(virsh -c qemu:///system net-list --name 2>/dev/null)"; then
         net_up=1
         break
       fi

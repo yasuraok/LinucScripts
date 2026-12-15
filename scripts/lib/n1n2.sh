@@ -22,8 +22,8 @@ n1n2_destroy() {
 }
 
 # cloud-init の最後に pacemaker を起動するので、両ノードがクラスタに参加するまで少しかかる
-n1n2_cluster_online() { ssh "debian@${N1_IP}" 'sudo crm_mon -1' | grep -qE 'Online: \[ (n1 n2|n2 n1) \]'; }
-n1n2_wait_cluster() { wait_until "Pacemaker のクラスタ（n1・n2 が Online）" 180 n1n2_cluster_online; }
+n1n2_cluster_online() { grep -qE 'Online: \[ (n1 n2|n2 n1) \]' <<<"$(ssh "debian@${N1_IP}" 'sudo crm_mon -1')"; }
+n1n2_wait_cluster() { wait_until "Pacemaker のクラスタの形成（n1・n2 が Online）" 180 n1n2_cluster_online; }
 
 # fence_virsh（STONITH）は、n1・n2 の root が phost に ssh して virsh で相手の電源を切る。
 # そのための鍵を n1・n2 の root に作り、phost の authorized_keys に登録する（コメント fence-virsh で見分ける）。

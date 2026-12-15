@@ -4,6 +4,9 @@
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # 置いた場所に依らない
 LAB_ROOT=/var/lib/lab3ps                                          # 実習のディスクやイメージの置き場
 
+# 出力を grep で調べるときは「grep -q パターン <<<"$(コマンド)"」と書く。「コマンド | grep -q」は、set -o pipefail の下で、
+# grep が先に終わるとコマンド側が異常終了扱いになり、一致したのに偽になることがある。
+
 log_phase() { echo "==> $*"; }
 log_info() { echo "    $*"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }

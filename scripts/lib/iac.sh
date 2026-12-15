@@ -35,11 +35,10 @@ tofu_workdir_prepare() {
   cp -f "${SCRIPTS_DIR}/ch07/tofu/main.tf" "${TOFU_DIR}/main.tf"
 }
 
-# main.tf が使う libvirt のストレージプール disks（/var/lib/lab3ps/disks）
+# main.tf が使う libvirt のストレージプール disks。置き場は第 1 章で作った /var/lib/lab3ps/disks（lab の所有のまま。libvirt は root で書ける）
 libvirt_pool_disks_ensure() {
   log_phase "[phost] libvirt のストレージプール disks"
-  sudo install -d -m 2775 -o root -g qemu "${LAB_DISKS}"
   virsh pool-info disks >/dev/null 2>&1 || virsh pool-define-as disks dir --target "${LAB_DISKS}" >/dev/null
-  virsh pool-list --name | grep -qx disks || virsh pool-start disks >/dev/null
+  grep -qx disks <<<"$(virsh pool-list --name)" || virsh pool-start disks >/dev/null
   virsh pool-autostart disks >/dev/null
 }

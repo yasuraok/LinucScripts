@@ -19,8 +19,8 @@ sudo ip link set veth-lab1 up
 
 ceph_install
 ceph_bootstrap "${CEPH_IMAGE}"
-wait_until "Ceph のオーケストレータ" 60 ceph_orch_ready
-wait_until "スタンバイの mgr" 120 ceph_standby_mgr_up
+wait_until "Ceph のオーケストレータの準備" 60 ceph_orch_ready
+wait_until "スタンバイの mgr の起動" 120 ceph_standby_mgr_up
 ceph_prepare_osd_lvs
 ceph_add_osds
 wait_until "OSD 2 本の起動" 240 ceph_two_osds_up

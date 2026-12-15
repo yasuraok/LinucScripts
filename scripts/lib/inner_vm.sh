@@ -68,7 +68,7 @@ EOF
     sudo virsh net-define "${xml}"
     rm -f "${xml}"
   fi
-  sudo virsh net-list --name | grep -qx "${LAB_NET_NAME}" || sudo virsh net-start "${LAB_NET_NAME}"   # 起動中の一覧（言語に依らない）
+  grep -qx "${LAB_NET_NAME}" <<<"$(sudo virsh net-list --name)" || sudo virsh net-start "${LAB_NET_NAME}"   # 起動中の一覧（言語に依らない）
   sudo virsh net-autostart "${LAB_NET_NAME}" >/dev/null
 }
 
@@ -121,7 +121,7 @@ lab_mac_for_ip() { printf '52:54:00:64:00:%02x' "${1##*.}"; }
 lab_net_static_host() {
   local name="$1" ip="$2" mac
   mac="$(lab_mac_for_ip "${ip}")"
-  virsh net-dumpxml "${LAB_NET_NAME}" | grep -q "${mac}" && return 0
+  grep -q "${mac}" <<<"$(virsh net-dumpxml "${LAB_NET_NAME}")" && return 0
   virsh net-update "${LAB_NET_NAME}" add ip-dhcp-host "<host mac='${mac}' name='${name}' ip='${ip}'/>" --live --config
 }
 
@@ -147,7 +147,7 @@ lab_ssh_ready() { ssh -o BatchMode=yes -o ConnectTimeout=5 "debian@$1" true; }
 
 # lab_wait_vm IP — SSH でログインでき、cloud-init（パッケージの導入を含む）が終わるまで待つ
 lab_wait_vm() {
-  wait_until "$1 の SSH" 300 lab_ssh_ready "$1"
+  wait_until "$1 への SSH の接続" 300 lab_ssh_ready "$1"
   log_info "$1 の cloud-init の完了を待っています（パッケージの導入を含むため数分かかる）"
   ssh "debian@$1" 'sudo cloud-init status --wait' >/dev/null || fail "$1 の cloud-init が失敗しました（ssh debian@$1 sudo cloud-init status --long で確認）"
 }
