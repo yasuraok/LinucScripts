@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# phost が、本書（第1章）が想定する状態になっているかを確認する（読み取り専用。何も変更しない）。
+# phost・phost2 が、本書（第 1 章）が想定する状態になっているかを確認する（読み取り専用。何も変更しない）。
 # 各章のセットアップ・片付けのスクリプトと ch01_a_phost_setup.sh が、実行の最初に呼ぶ。学習者が手で実行する必要はない。
 #
-#   source lib/check-env.sh
+#   source lib/check_env.sh
 #   check_env --host phost|phost2 [--groups] [--libvirt-net NAME] [--services "svc1 svc2 ..."] [--cmds "cmd1 cmd2 ..."] [--net "host1 host2 ..."]
 #
 #     --groups  ユーザーが libvirt / kvm / docker グループで、現在のシェルにも反映されていること
@@ -35,7 +35,7 @@ check_env() (
       --services) CHECK_SERVICES="${2:-}"; shift 2 ;;
       --cmds)   CHECK_CMDS="${2:-}"; shift 2 ;;
       --net)    CHECK_NET="${2:-}"; shift 2 ;;
-      *) echo "usage: check_env [--groups] [--hostname FQDN] [--libvirt-net NAME] [--services \"...\"] [--cmds \"...\"] [--net \"...\"]" >&2; exit 2 ;;
+      *) echo "usage: check_env --host phost|phost2 [--groups] [--libvirt-net NAME] [--services \"...\"] [--cmds \"...\"] [--net \"...\"]" >&2; exit 2 ;;
     esac
   done
 
@@ -133,7 +133,7 @@ check_env() (
     # AlmaLinux 10 の libvirt は、モジュラーデーモンがソケット起動で動く。virtnetworkd は最初の virsh の接続で起動し、
     # そのときに自動起動のネットワークが立ち上がる（再起動直後は数秒かかる）。そのため、起動するまで待つ
     net_up=0
-    for i in $(seq 1 30); do
+    for _ in $(seq 1 30); do
       if virsh -c qemu:///system net-list --name 2>/dev/null | grep -qx "${CHECK_LIBVIRT_NET}"; then
         net_up=1
         break

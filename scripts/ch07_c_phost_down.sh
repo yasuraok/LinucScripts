@@ -1,24 +1,18 @@
 #!/usr/bin/env bash
-# 第7章の片付け — phost 用。この章が作ったものだけを片付ける。
-#   消す: n1・n2、OpenTofu が払い出した t1、Zabbix のコンテナ
-#   残す: libvirt の disks プール、~/lab3ps の Ansible・OpenTofu の作業ファイル、コンテナイメージ
+# 第 7 章の終わり（7.6.6 の後）: n1・n2、OpenTofu の t1（残っていれば）、Zabbix を片付ける。   使い方: ./ch07_c_phost_down.sh
+# 残すもの: libvirt のプール disks、~/lab3ps の作業ファイル、コンテナイメージ。
 set -euo pipefail
+source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/check_env.sh"
+source "$(dirname "$0")/lib/inner_vm.sh"
+source "$(dirname "$0")/lib/n1n2.sh"
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-# shellcheck source=lib/inner-vm.sh
-source "${SCRIPT_DIR}/lib/inner-vm.sh"
-# shellcheck source=lib/check-env.sh
-source "${SCRIPT_DIR}/lib/check-env.sh"
 check_env --host phost --groups --services "docker" --cmds "virsh docker"
-# shellcheck source=lib/n1n2.sh
-source "${SCRIPT_DIR}/lib/n1n2.sh"
 
-echo "==> [phost] 実習 7.6.2 の t1 を破棄"
-lab_destroy t1
+lab_destroy t1   # 7.6.2 の tofu destroy で消えていれば何もしない
 virsh vol-delete --pool disks t1.qcow2 >/dev/null 2>&1 || true
-
-echo "==> [phost] Zabbix を停止して削除"
-(cd "${SCRIPT_DIR}/lab" && docker compose --profile zabbix down)
-
+log_phase "[phost] Zabbix を停止して削除"
+lab_compose --profile zabbix down
 n1n2_destroy
+
 echo "OK: 第7章の片付けが済みました"

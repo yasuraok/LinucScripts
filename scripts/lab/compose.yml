@@ -1,9 +1,6 @@
-# phost 上の補助サービス（profile 単位で起動）
-# registry: 第3章 / zabbix: 第6章
-#
-# イメージは版まで固定する（latest や、版が動くタグは使わない）。2026-12-02 に、それまで使っていた
-# registry:2、mysql:8.0、zabbix/*:alpine-6.4-latest が指していた版に揃えた。
-# 版を変えるときは、本編の出力例（book/image-pins.json）と自動検証（check-consistency.sh）も合わせる。
+# phost 上の補助サービス。profile 単位で起動する（registry: 第 4 章、zabbix: 第 7 章）。
+# 起動と停止は、各章のスクリプト（ch04_a / ch04_b、ch07_a / ch07_c）が行う。プロジェクト名はディレクトリ名の lab（コンテナ名 lab-registry-1 など）。
+# イメージは版まで固定する（latest や、版が動くタグは使わない。本編の出力例と揃えるため）。
 services:
   registry:
     profiles: ["registry"]
